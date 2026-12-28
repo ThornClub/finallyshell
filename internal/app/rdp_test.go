@@ -382,6 +382,9 @@ func TestEditorRDP(t *testing.T) {
 	if err := tt.Click(locales.RdpAdmin()); err != nil {
 		t.Fatal(err)
 	}
+	if err := tt.Click(locales.RdpLegacySecurity()); err != nil {
+		t.Fatal(err)
+	}
 	if err := tt.Click(locales.Ok()); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +396,7 @@ func TestEditorRDP(t *testing.T) {
 		t.Fatalf("hosts %v", a.hosts.Hosts)
 	}
 	h := hosts[0]
-	if h.Protocol != config.ProtocolRDP || !h.IsRDP() || !h.RDPAdmin || h.Addr != "10.0.0.5" || h.Port != 3389 || h.User != "Administrator" || h.Auth != config.AuthPassword {
+	if h.Protocol != config.ProtocolRDP || !h.IsRDP() || !h.RDPAdmin || !h.RDPLegacySecurity || h.Addr != "10.0.0.5" || h.Port != 3389 || h.User != "Administrator" || h.Auth != config.AuthPassword {
 		t.Errorf("host %+v", h)
 	}
 	if a.passwords[h.ID] != "s3cret" || h.NoRememberPassword {
@@ -403,7 +406,7 @@ func TestEditorRDP(t *testing.T) {
 	// Opening it again shows the RDP page and port.
 	a.editConnection(h)
 	tt = editorWindow(t, a, p)
-	if fieldValue(t, tt, locales.FieldPort()) != "3389" || a.editor.password != "s3cret" || !a.editor.rdpAdmin || !tt.HasText(locales.EditorPageRDP()) {
+	if fieldValue(t, tt, locales.FieldPort()) != "3389" || a.editor.password != "s3cret" || !a.editor.rdpAdmin || !a.editor.rdpLegacy || !tt.HasText(locales.EditorPageRDP()) {
 		t.Errorf("editor %+v, texts %q", a.editor, tt.Texts())
 	}
 }

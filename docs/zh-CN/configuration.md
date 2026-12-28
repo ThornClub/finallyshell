@@ -121,6 +121,7 @@ Finallyshell 把主机和设置存在普通的 JSON 文件里。密码从不写�
 | `loginCommandId` | 不发送登录命令。 | 保存的[快捷命令](#quickcommandsjson)的 ID。如果本机缺少该命令，主机会保留 ID，并跳过发送。 |
 | `noRememberPassword` | 记住密码。 | `true`：关掉了“记住密码”。 |
 | `protocol` | SSH。 | `rdp`：用系统的 RDP 客户端连接；端口默认 3389。 |
+| `rdpLegacySecurity` | FreeRDP 禁止自动回退到传统安全层. | `true` 强制使用不带 TLS 的 `/sec:rdp`. 已保存证书指纹时会阻止连接. |
 
 ### 安全
 

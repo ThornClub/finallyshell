@@ -159,6 +159,7 @@ Fields with empty values are not written. Missing fields mean:
 | `loginCommandId` | No login command is sent. | ID of a saved [quick command](#quickcommandsjson). If the command is missing locally, the host keeps the ID and sends nothing. |
 | `noRememberPassword` | Passwords are remembered. | `true`: "Remember password" was turned off. |
 | `protocol` | SSH. | `rdp`: connects with the system's RDP client; the port defaults to 3389. |
+| `rdpLegacySecurity` | FreeRDP blocks automatic fallback to legacy security. | `true` forces `/sec:rdp` without TLS. A saved certificate fingerprint prevents this connection. |
 
 ### Safety
 

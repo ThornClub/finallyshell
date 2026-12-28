@@ -73,10 +73,11 @@ func (f editorField) page() string {
 // connEditor is what the connection editor shows: the fields of a host,
 // as typed, until OK saves them into the host.
 type connEditor struct {
-	id       string           // the host edited; "" for a new one
-	protocol config.Protocol  // SSH or RDP
-	rdpAdmin bool             // the server's admin (console) session
-	nav      widgets.NavState // the page shown
+	id        string           // the host edited; "" for a new one
+	protocol  config.Protocol  // SSH or RDP
+	rdpAdmin  bool             // the server's admin (console) session
+	rdpLegacy bool             // use the legacy RDP security layer
+	nav       widgets.NavState // the page shown
 
 	name, addr, port, notes string
 	auth                    config.AuthKind
@@ -139,7 +140,7 @@ func (a *App) openEditor(h *config.Host, from WindowKind) {
 	ed := &connEditor{protocol: config.ProtocolSSH, port: "22", user: "root", auth: config.AuthPassword, remember: true, monitor: true}
 	if h != nil {
 		ed.id = h.ID
-		ed.protocol, ed.rdpAdmin = h.ProtocolOrDefault(), h.RDPAdmin
+		ed.protocol, ed.rdpAdmin, ed.rdpLegacy = h.ProtocolOrDefault(), h.RDPAdmin, h.RDPLegacySecurity
 		ed.name, ed.addr, ed.notes = h.Name, h.Addr, h.Notes
 		ed.port = strconv.Itoa(h.PortOrDefault())
 		ed.auth, ed.user, ed.keyPath = h.Auth, h.User, h.KeyPath
@@ -251,7 +252,7 @@ func (a *App) saveEditor() {
 	changedProtocol := h.ProtocolOrDefault() != ed.protocol
 	h.Protocol = ""
 	if ed.protocol == config.ProtocolRDP {
-		h.Protocol, h.RDPAdmin = config.ProtocolRDP, ed.rdpAdmin
+		h.Protocol, h.RDPAdmin, h.RDPLegacySecurity = config.ProtocolRDP, ed.rdpAdmin, ed.rdpLegacy
 		// RDP 只保存登录密码. 解除主机的私钥引用, 保留密钥管理器中的私钥和口令.
 		h.Auth, h.KeyPath = config.AuthPassword, ""
 		a.saveKeyChoice(h, ed)
@@ -263,7 +264,7 @@ func (a *App) saveEditor() {
 	} else {
 		h.Auth = ed.auth
 		secret := ed.password
-		h.KeyPath, h.RDPAdmin = "", false
+		h.KeyPath, h.RDPAdmin, h.RDPLegacySecurity = "", false, false
 		switch ed.auth {
 		case config.AuthKey:
 			h.KeyPath, secret = strings.TrimSpace(ed.keyPath), ed.passphrase
@@ -421,6 +422,9 @@ func (a *App) sshPage(c *ui.Context, ed *connEditor, errs map[editorField]string
 				ui.Field(c, "", func() {
 					ui.Checkbox(c, &ed.rdpAdmin, locales.RdpAdmin())
 				}).Description(locales.RdpAdminHint())
+				ui.Field(c, "", func() {
+					ui.Checkbox(c, &ed.rdpLegacy, locales.RdpLegacySecurity())
+				}).Description(locales.RdpLegacySecurityHint())
 				return
 			}
 			ui.Field(c, locales.FieldAuth(), func() {

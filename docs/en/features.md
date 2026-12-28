@@ -1156,6 +1156,11 @@ sign (the user denied it). No password prompt opens. Agent forwarding
 - "Admin (console) session" connects to the server's console session,
   as `mstsc /admin` and FreeRDP's `+admin` do, for servers that refuse
   ordinary RDP sessions.
+- "Allow legacy RDP security" forces FreeRDP to use `/sec:rdp` for this
+  connection. Use it only on a trusted network with an older server.
+  This mode lacks TLS and server certificate verification. If the address
+  and port have a saved fingerprint, turn this option off to connect.
+  FreeRDP never switches to legacy security automatically.
 - If sync changes the RDP address, port or user, Finallyshell clears the
   old local password unless password sync supplies a credential for the
   updated connection. Enter the password again when prompted.

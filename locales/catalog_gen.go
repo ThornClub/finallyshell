@@ -2102,6 +2102,36 @@ func (msgs Messages) RdpAdminHint() string {
 	return Catalog.Format(msgs.locale, "rdpAdminHint", nil)
 }
 
+// RdpLegacySecurity says "Allow legacy RDP security"
+// in the language the app shows.
+func RdpLegacySecurity() string { return In(i18n.Locale()).RdpLegacySecurity() }
+
+// RdpLegacySecurity says "Allow legacy RDP security"
+// in the language of msgs.
+func (msgs Messages) RdpLegacySecurity() string {
+	return Catalog.Format(msgs.locale, "rdpLegacySecurity", nil)
+}
+
+// RdpLegacySecurityHint says "FreeRDP skips TLS and certificate checks. Trusted networks only."
+// in the language the app shows.
+func RdpLegacySecurityHint() string { return In(i18n.Locale()).RdpLegacySecurityHint() }
+
+// RdpLegacySecurityHint says "FreeRDP skips TLS and certificate checks. Trusted networks only."
+// in the language of msgs.
+func (msgs Messages) RdpLegacySecurityHint() string {
+	return Catalog.Format(msgs.locale, "rdpLegacySecurityHint", nil)
+}
+
+// RdpLegacyPinned says "This server has a saved certificate fingerprint. Turn off legacy RDP security to verify it."
+// in the language the app shows.
+func RdpLegacyPinned() string { return In(i18n.Locale()).RdpLegacyPinned() }
+
+// RdpLegacyPinned says "This server has a saved certificate fingerprint. Turn off legacy RDP security to verify it."
+// in the language of msgs.
+func (msgs Messages) RdpLegacyPinned() string {
+	return Catalog.Format(msgs.locale, "rdpLegacyPinned", nil)
+}
+
 // RdpInvalidPassword says "FreeRDP needs a single-line password of at most 510 bytes, without null characters."
 // in the language the app shows.
 func RdpInvalidPassword() string { return In(i18n.Locale()).RdpInvalidPassword() }

@@ -141,6 +141,10 @@ type Host struct {
 	// mstsc /admin and xfreerdp +admin do.
 	RDPAdmin bool `json:"rdpAdmin,omitempty"`
 
+	// RDPLegacySecurity lets FreeRDP use the legacy RDP security layer
+	// (/sec:rdp) for servers that only accept it; the connection has no TLS.
+	RDPLegacySecurity bool `json:"rdpLegacySecurity,omitempty"`
+
 	extra extras
 }
 

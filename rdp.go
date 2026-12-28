@@ -37,7 +37,7 @@ func (p *platform) LaunchRDP(h *config.Host, password, approved string, running,
 		if runtime.GOOS == "linux" {
 			scale = rdpScaleArgs()
 		}
-		clients := rdpCommands(runtime.GOOS, file, password != "", target.RDPAdmin, scale, exec.LookPath)
+		clients := rdpCommands(runtime.GOOS, file, password != "", target.RDPAdmin, target.RDPLegacySecurity, scale, exec.LookPath)
 		send(startRDPClient(clients, address, password, approved,
 			func() { p.Post(running) }, func() { p.Post(ready) }))
 	}()
@@ -178,23 +178,30 @@ type rdpCommand struct {
 	name    string
 	args    []string
 	freeRDP bool
+	legacy  bool
 }
 
 // rdpCommands are the clients that may open file on goos, in the order
 // tried: mstsc on Windows; Windows App or Microsoft Remote Desktop, then
 // FreeRDP, on macOS; FreeRDP (xfreerdp3, xfreerdp or wlfreerdp3) or the
 // desktop's handler on Linux.
-func rdpCommands(goos, file string, hasPassword, admin bool, scale []string, lookPath func(string) (string, error)) []rdpCommand {
+func rdpCommands(goos, file string, hasPassword, admin, legacy bool, scale []string, lookPath func(string) (string, error)) []rdpCommand {
 	freeRDP := func(name string) rdpCommand {
-		// 禁止回退到没有 TLS 证书的传统 RDP 安全层.
-		args := append([]string{file, "+dynamic-resolution", "/tune:FreeRDP_RdpSecurity:false"}, scale...)
+		// 仅在主机明确启用兼容选项时使用传统安全层, TLS 失败时不自动降级.
+		args := []string{file, "+dynamic-resolution"}
+		if legacy {
+			args = append(args, "/sec:rdp")
+		} else {
+			args = append(args, "/tune:FreeRDP_RdpSecurity:false")
+		}
+		args = append(args, scale...)
 		if admin {
 			args = append(args, "+admin")
 		}
 		if hasPassword {
 			args = append(args, "/from-stdin:force")
 		}
-		return rdpCommand{name: name, args: args, freeRDP: true}
+		return rdpCommand{name: name, args: args, freeRDP: true, legacy: legacy}
 	}
 	switch goos {
 	case "windows":
@@ -240,6 +247,10 @@ func startRDPClient(clients []rdpCommand, address, password, approved string, ru
 		// 已确认的指纹只交给能强制校验的客户端, 包括首次确认后的重试.
 		if pin != "" && !c.freeRDP {
 			continue
+		}
+		// 传统安全层不会发送 TLS 证书, FreeRDP 收到指纹参数也无法校验.
+		if pin != "" && c.legacy {
+			return errors.New(locales.RdpLegacyPinned())
 		}
 		cmd := exec.Command(c.name, c.args...)
 		cmd.Env = rdpEnv()

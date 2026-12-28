@@ -51,27 +51,30 @@ func TestRDPCommands(t *testing.T) {
 		}
 		return "", errors.New("none")
 	}
-	if cmds := rdpCommands("windows", "f.rdp", false, false, nil, lookNone); len(cmds) != 1 || cmds[0].name != "mstsc" || cmds[0].args[0] != "f.rdp" {
+	if cmds := rdpCommands("windows", "f.rdp", false, false, false, nil, lookNone); len(cmds) != 1 || cmds[0].name != "mstsc" || cmds[0].args[0] != "f.rdp" {
 		t.Errorf("windows commands %+v", cmds)
 	}
-	if cmds := rdpCommands("windows", "f.rdp", false, true, nil, lookNone); len(cmds) != 1 || !slices.Equal(cmds[0].args, []string{"f.rdp", "/admin"}) {
+	if cmds := rdpCommands("windows", "f.rdp", false, true, false, nil, lookNone); len(cmds) != 1 || !slices.Equal(cmds[0].args, []string{"f.rdp", "/admin"}) {
 		t.Errorf("windows admin commands %+v", cmds)
 	}
-	if cmds := rdpCommands("darwin", "f.rdp", false, false, nil, lookX); len(cmds) != 3 || cmds[0].name != "open" || cmds[0].args[1] != "Windows App" ||
+	if cmds := rdpCommands("darwin", "f.rdp", false, false, false, nil, lookX); len(cmds) != 3 || cmds[0].name != "open" || cmds[0].args[1] != "Windows App" ||
 		cmds[1].args[1] != "Microsoft Remote Desktop" || cmds[2].name != "xfreerdp" {
 		t.Errorf("darwin commands %+v", cmds)
 	}
 	for _, pw := range []bool{false, true} {
-		cmds := rdpCommands("linux", "f.rdp", pw, false, nil, lookX)
+		cmds := rdpCommands("linux", "f.rdp", pw, false, false, nil, lookX)
 		if len(cmds) != 1 || cmds[0].name != "xfreerdp" || !cmds[0].freeRDP ||
 			!slices.Contains(cmds[0].args, "+dynamic-resolution") || slices.Contains(cmds[0].args, "/from-stdin:force") != pw {
 			t.Errorf("Linux commands %+v", cmds)
 		}
 	}
-	if cmds := rdpCommands("linux", "f.rdp", false, true, nil, lookX); len(cmds) != 1 || !slices.Contains(cmds[0].args, "+admin") {
+	if cmds := rdpCommands("linux", "f.rdp", false, true, false, nil, lookX); len(cmds) != 1 || !slices.Contains(cmds[0].args, "+admin") {
 		t.Errorf("linux admin commands %+v", cmds)
 	}
-	if cmds := rdpCommands("linux", "f.rdp", false, false, nil, lookNone); len(cmds) != 0 {
+	if cmds := rdpCommands("linux", "f.rdp", true, false, true, nil, lookX); len(cmds) != 1 || !slices.Contains(cmds[0].args, "/sec:rdp") || slices.Contains(cmds[0].args, "/tune:FreeRDP_RdpSecurity:false") {
+		t.Errorf("linux legacy commands %+v", cmds)
+	}
+	if cmds := rdpCommands("linux", "f.rdp", false, false, false, nil, lookNone); len(cmds) != 0 {
 		t.Errorf("linux commands without clients %+v", cmds)
 	}
 	if err := startRDPClient(nil, "win:3389", "", "", func() {}, nil); err == nil {
@@ -140,7 +143,7 @@ IFS= read -r pw
 	if err := os.WriteFile(filepath.Join(bin, "xfreerdp"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	clients := rdpCommands("linux", "session.rdp", true, false, nil, exec.LookPath)
+	clients := rdpCommands("linux", "session.rdp", true, false, false, nil, exec.LookPath)
 	if err := startRDPClient(clients, "win:3389", " test password ", "", func() {}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +161,7 @@ func TestRDPClientEarlyExit(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		clients := rdpCommands("linux", "session.rdp", true, false, nil, exec.LookPath)
+		clients := rdpCommands("linux", "session.rdp", true, false, false, nil, exec.LookPath)
 		err := startRDPClient(clients, "win:3389", "example", "", func() { t.Error("reported a failed client as running") }, nil)
 		if err == nil || !strings.Contains(err.Error(), name) || !strings.Contains(err.Error(), "7") {
 			t.Errorf("%s: unexpected result %v", name, err)
@@ -182,11 +185,23 @@ func TestRDPPinRequiresFreeRDP(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, platform := range []string{"linux", "darwin"} {
-		clients := rdpCommands(platform, "session.rdp", true, false, nil, exec.LookPath)
+		clients := rdpCommands(platform, "session.rdp", true, false, false, nil, exec.LookPath)
 		clients = append([]rdpCommand{{name: "missing-client", freeRDP: true}}, clients...)
 		if err := startRDPClient(clients, "win:3389", "example", "", func() {}, nil); err == nil {
 			t.Errorf("%s ignored a saved fingerprint", platform)
 		}
+	}
+
+	// 传统安全层没有 TLS 握手. 即使客户端接受了指纹参数, 也不能验证服务器.
+	if err := os.WriteFile(filepath.Join(bin, "xfreerdp3"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	clients := rdpCommands("linux", "session.rdp", true, false, true, nil, exec.LookPath)
+	if err := startRDPClient(clients, "win:3389", "example", "", func() {}, nil); err == nil {
+		t.Fatal("legacy RDP ignored a saved fingerprint")
+	}
+	if err := startRDPClient(clients, "other:3389", "example", "", func() {}, nil); err != nil {
+		t.Fatalf("legacy RDP without a saved fingerprint: %v", err)
 	}
 }
 
@@ -358,7 +373,7 @@ func TestXftScale(t *testing.T) {
 		}
 		return "", errors.New("none")
 	}
-	if cmds := rdpCommands("linux", "f.rdp", true, false, []string{"/scale-desktop:150"}, look); len(cmds) != 1 ||
+	if cmds := rdpCommands("linux", "f.rdp", true, false, false, []string{"/scale-desktop:150"}, look); len(cmds) != 1 ||
 		!slices.Equal(cmds[0].args, []string{"f.rdp", "+dynamic-resolution", "/tune:FreeRDP_RdpSecurity:false", "/scale-desktop:150", "/from-stdin:force"}) {
 		t.Errorf("scaled commands %+v", cmds)
 	}
@@ -378,7 +393,7 @@ func TestRDPSessionRejectsUnsafeFields(t *testing.T) {
 func TestRDPCommandPrivacy(t *testing.T) {
 	look := func(name string) (string, error) { return name, nil }
 	for _, osName := range []string{"linux", "darwin", "windows"} {
-		for _, cmd := range rdpCommands(osName, "session.rdp", true, false, nil, look) {
+		for _, cmd := range rdpCommands(osName, "session.rdp", true, false, false, nil, look) {
 			for _, arg := range cmd.args {
 				if strings.HasPrefix(arg, "/p:") || arg == "/cert:ignore" || arg == "/cert:tofu" {
 					t.Errorf("%s passes an unsafe argument", cmd.name)
@@ -464,7 +479,7 @@ exit 1
 	if _, err := rdpPin("win:3389", strings.Repeat("ab", 32)); err != nil {
 		t.Fatal(err)
 	}
-	clients := rdpCommands("linux", "session.rdp", true, false, nil, exec.LookPath)
+	clients := rdpCommands("linux", "session.rdp", true, false, false, nil, exec.LookPath)
 	err := startRDPClient(clients, "win:3389", "example", "", func() {}, nil)
 	var cert *app.RDPCertificate
 	if !errors.As(err, &cert) || cert.SHA256 != fp {
